@@ -248,6 +248,25 @@ The project is no longer stuck on the foundational graph/retrieval architecture.
 
 This is exactly the split the brief intended: `TODO(engineer)` items are now implemented to the point of a working scaffold, while `TODO(human)` items remain the legally-sensitive review gate.
 
+## Implemented Docket v2 capabilities
+
+- Reports are persisted in SQLite by `report_id` with a 72-hour TTL, and `/api/chat` answers only from that report context.
+- Gemini is behind a provider interface with a deterministic fake provider for tests. It explains findings but never performs risk scoring.
+- `/api/check` and `/api/draft` serialize stable `F-*` findings, missing-clause records, categories, rule types, party-affected fields, and confidence bands.
+- The report UI includes an executive summary, print view, grouping/filter controls, evidence details, missing-clause table, and report chat drawer.
+- `/api/draft/export` generates DOCX or PDF and requires explicit lawyer-review acknowledgement.
+- `/api/lawyers`, `/api/bookings`, and protected `/api/admin/lawyers` provide the initial directory and request-only booking foundation.
+- US rental tenancy remains unsupported; US NDA/service remains limited because no US statute corpus is active.
+
+## API additions
+
+- `GET /api/interview-schema/{jurisdiction}/{domain}`
+- `POST /api/chat`
+- `POST /api/draft/export`
+- `GET /api/lawyers`
+- `POST /api/bookings`
+- `POST /api/admin/lawyers`
+
 ## Where to go next
 
 Read the backend module documentation and then focus on the real model-heavy sections:

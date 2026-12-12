@@ -59,14 +59,16 @@ def generate_text(prompt: str, *, system_prompt: str | None = None, model: str |
                     return "".join(getattr(part, "text", "") for part in parts if getattr(part, "text", None)).strip()
         return None
 
+    executor = ThreadPoolExecutor(max_workers=1)
     try:
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            future = executor.submit(_call_model)
-            return future.result(timeout=15)
+        future = executor.submit(_call_model)
+        return future.result(timeout=15)
     except TimeoutError:
         return None
     except Exception:
         return None
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
 
 
 def generate_json(prompt: str, *, system_prompt: str | None = None, model: str | None = None) -> dict[str, Any] | None:

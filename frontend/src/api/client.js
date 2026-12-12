@@ -38,6 +38,17 @@ function updateStep(onStep, index) {
 
 const API_BASE_URL = "http://127.0.0.1:8000"
 
+export async function fetchInterviewSchema(jurisdiction, domain) {
+  const normJ = normalizeJurisdictionName(jurisdiction)
+  const normD = normalizeDomainName(domain)
+  const response = await fetch(`${API_BASE_URL}/api/interview-schema/${normJ}/${normD}`)
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "API_ERROR" }))
+    throw new Error(error.detail || "API_ERROR")
+  }
+  return response.json()
+}
+
 export async function runCheck({ jurisdiction, domain, file, onStep }) {
   if (!isSupported(jurisdiction, domain)) {
     throw new Error("UNSUPPORTED_COMBINATION")
@@ -96,5 +107,40 @@ export async function runDraft({ jurisdiction, domain, answers, onStep }) {
     throw new Error(error.detail || "API_ERROR")
   }
 
+  return response.json()
+}
+
+export async function chatWithReport(reportId, messages) {
+  const response = await fetch(`${API_BASE_URL}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ report_id: reportId, messages }),
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "CHAT_ERROR" }))
+    throw new Error(error.detail || "CHAT_ERROR")
+  }
+  return response.json()
+}
+
+export async function exportDraft(draftId, format, draftText, acknowledged) {
+  const response = await fetch(`${API_BASE_URL}/api/draft/export`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ draft_id: draftId, format, draft_text: draftText, acknowledged }),
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "EXPORT_ERROR" }))
+    throw new Error(error.detail || "EXPORT_ERROR")
+  }
+  return { blob: await response.blob(), disposition: response.headers.get("Content-Disposition") }
+}
+
+export async function listLawyers(jurisdiction, practiceArea) {
+  const params = new URLSearchParams()
+  if (jurisdiction) params.set("jurisdiction", jurisdiction)
+  if (practiceArea) params.set("practice_area", practiceArea)
+  const response = await fetch(`${API_BASE_URL}/api/lawyers?${params}`)
+  if (!response.ok) throw new Error("LAWYERS_ERROR")
   return response.json()
 }

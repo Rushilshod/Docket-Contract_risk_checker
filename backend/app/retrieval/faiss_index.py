@@ -5,7 +5,9 @@ construction reasoning as the graph layer.
 """
 import importlib
 import json
+import math
 import os
+import re
 from pathlib import Path
 
 try:
@@ -24,6 +26,7 @@ from app.config import FAISS_DIR, JURISDICTIONS, SENTENCE_EMBEDDING_MODEL
 from app.graph.build_static_graph import load_statute_text
 
 _MODEL_CACHE: dict[str, SentenceTransformer] = {}
+_INDEX_CACHE: dict[tuple[str, str], tuple[object, list[dict]]] = {}
 
 
 def _get_model():
@@ -49,15 +52,55 @@ def _get_model():
         return None
 
 
-def _lexical_similarity(query: str, text: str) -> float:
-    q_terms = {t for t in query.lower().split() if len(t) > 2}
+_STOPWORDS = {
+    "the", "and", "for", "that", "with", "this", "from", "are", "was", "were",
+    "shall", "may", "not", "any", "all", "such", "under", "into", "upon", "have",
+    "has", "had", "will", "would", "can", "could", "been", "being", "their", "they",
+    "them", "which", "who", "whom", "whose", "where", "when", "what", "how", "other",
+    "party", "parties", "agreement", "contract", "clause", "section", "act",
+}
+
+
+def _tokenize(text: str) -> list[str]:
+    return [t for t in re.findall(r"[a-z0-9]+", (text or "").lower()) if len(t) > 2 and t not in _STOPWORDS]
+
+
+def _lexical_similarity(
+    query: str,
+    text: str,
+    title: str = "",
+    kind: str = "section",
+    *,
+    t_terms: set[str] | None = None,
+    t_len: int | None = None,
+    title_terms: set[str] | None = None,
+) -> float:
+    q_terms = set(_tokenize(query))
     if not q_terms:
         return 0.0
-    t_terms = {t for t in text.lower().split() if len(t) > 2}
+    if t_terms is None or t_len is None:
+        t_tokens = _tokenize(text)
+        t_len = len(t_tokens)
+        t_terms = set(t_tokens)
     if not t_terms:
         return 0.0
     overlap = len(q_terms & t_terms)
-    return overlap / max(len(q_terms), 1)
+    if overlap == 0:
+        return 0.0
+
+    # Length-normalized score so huge schedules do not outrank concise substantive sections.
+    recall = overlap / len(q_terms)
+    length_norm = 1.0 / (1.0 + math.log1p(t_len / 80.0))
+    resolved_title_terms = title_terms if title_terms is not None else set(_tokenize(title))
+    title_bonus = 0.35 * (len(q_terms & resolved_title_terms) / len(q_terms)) if resolved_title_terms else 0.0
+
+    score = recall * length_norm + title_bonus
+    lowered_title = (title or "").lower()
+    if lowered_title.startswith(("short title", "extent", "commencement", "definitions", "interpretation")):
+        score *= 0.45
+    if kind == "schedule":
+        score *= 0.6
+    return score
 
 
 def build_index_for_jurisdiction(jurisdiction: str, statute_sections: list[dict]) -> Path:
@@ -75,21 +118,21 @@ def build_index_for_jurisdiction(jurisdiction: str, statute_sections: list[dict]
     metadata = []
     texts: list[str] = []
     for section in sections:
-        text_blob = " ".join(
-            [
-                str(section.get("title", "")),
-                str(section.get("text", "")),
-                str(section.get("text_clean", "")),
-            ]
-        ).strip()
+        clean_text = str(section.get("text_clean") or section.get("text") or "").strip()
+        title = str(section.get("title") or "").strip()
+        text_blob = f"{title}\n{clean_text}".strip() if title and not clean_text.lower().startswith(title.lower()) else (clean_text or title)
         if not text_blob:
             continue
         metadata.append(
             {
                 "node_id": section.get("node_id") or section.get("section_id"),
                 "section_id": section.get("section_id") or section.get("node_id"),
-                "title": section.get("title"),
-                "text": text_blob,
+                "title": title,
+                "act": section.get("act") or "",
+                "act_short": section.get("act_short") or "",
+                "level": section.get("level") or "",
+                "kind": section.get("kind") or "section",
+                "text": clean_text or title,
                 "jurisdiction": jurisdiction,
             }
         )
@@ -115,6 +158,7 @@ def build_index_for_jurisdiction(jurisdiction: str, statute_sections: list[dict]
     with open(metadata_path, "w", encoding="utf-8") as f:
         json.dump(metadata, f)
 
+    _INDEX_CACHE.pop((jurisdiction, str(FAISS_DIR)), None)
     return index_path
 
 
@@ -123,14 +167,16 @@ def load_index_for_jurisdiction(jurisdiction: str):
     if jurisdiction not in JURISDICTIONS:
         return None, []
 
+    cache_key = (jurisdiction, str(FAISS_DIR))
+    if cache_key in _INDEX_CACHE:
+        return _INDEX_CACHE[cache_key]
+
     index_path = FAISS_DIR / f"{jurisdiction}.index"
     metadata_path = FAISS_DIR / f"{jurisdiction}.metadata.json"
 
     if metadata_path.exists():
         with open(metadata_path, "r", encoding="utf-8") as f:
             metadata = json.load(f)
-        if not index_path.exists():
-            return None, metadata
     else:
         try:
             sections = load_statute_text(jurisdiction)
@@ -140,7 +186,15 @@ def load_index_for_jurisdiction(jurisdiction: str):
         with open(metadata_path, "r", encoding="utf-8") as f:
             metadata = json.load(f)
 
-    if faiss is None:
+    for item in metadata:
+        if "_t_terms" not in item:
+            toks = _tokenize(item.get("text", ""))
+            item["_t_len"] = len(toks)
+            item["_t_terms"] = set(toks)
+            item["_title_terms"] = set(_tokenize(item.get("title", "")))
+
+    if not index_path.exists() or faiss is None:
+        _INDEX_CACHE[cache_key] = (None, metadata)
         return None, metadata
 
     try:
@@ -148,6 +202,7 @@ def load_index_for_jurisdiction(jurisdiction: str):
     except Exception:
         index = None
 
+    _INDEX_CACHE[cache_key] = (index, metadata)
     return index, metadata
 
 
@@ -178,9 +233,18 @@ def search(jurisdiction: str, query_text: str, top_k: int = 5) -> list[dict]:
 
     ranked = []
     for item in metadata:
-        score = _lexical_similarity(query_text, item.get("title", "") + " " + item.get("text", ""))
-        if score <= 0:
+        score = _lexical_similarity(
+            query_text,
+            item.get("text", ""),
+            title=item.get("title", ""),
+            kind=item.get("kind", "section"),
+            t_terms=item.get("_t_terms"),
+            t_len=item.get("_t_len"),
+            title_terms=item.get("_title_terms"),
+        )
+        if score <= 0.12:
             continue
-        ranked.append({**item, "score": float(score), "jurisdiction": jurisdiction})
+        cleaned = {k: v for k, v in item.items() if not k.startswith("_")}
+        ranked.append({**cleaned, "score": float(score), "jurisdiction": jurisdiction})
     ranked.sort(key=lambda hit: hit["score"], reverse=True)
     return ranked[:top_k]

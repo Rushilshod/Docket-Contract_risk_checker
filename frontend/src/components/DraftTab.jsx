@@ -1,20 +1,43 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { JURISDICTIONS, DOMAINS, INTERVIEW_FIELDS, isSupported } from "../data/realOptions"
-import { runDraft } from "../api/client"
+import { exportDraft, fetchInterviewSchema, runDraft } from "../api/client"
 import PipelineStatus from "./PipelineStatus"
 import ResultView from "./ResultView"
 
 export default function DraftTab() {
   const [jurisdiction, setJurisdiction] = useState("India")
   const [domain, setDomain] = useState("NDA / Service Agreement")
+  const [fields, setFields] = useState(INTERVIEW_FIELDS["NDA / Service Agreement"] || [])
   const [answers, setAnswers] = useState({})
   const [status, setStatus] = useState("idle")
   const [step, setStep] = useState(0)
   const [result, setResult] = useState(null)
   const [errorMessage, setErrorMessage] = useState("")
+  const [acknowledged, setAcknowledged] = useState(false)
+  const [exportFormat, setExportFormat] = useState("docx")
 
   const supported = isSupported(jurisdiction, domain)
-  const fields = INTERVIEW_FIELDS[domain] || []
+
+  useEffect(() => {
+    let active = true
+    if (!supported) {
+      setFields([])
+      return
+    }
+    setFields(INTERVIEW_FIELDS[domain] || [])
+    fetchInterviewSchema(jurisdiction, domain)
+      .then((schema) => {
+        if (active && Array.isArray(schema?.fields)) {
+          setFields(schema.fields)
+        }
+      })
+      .catch(() => {
+        // Keep fallback fields aligned with backend schema if API is temporarily unreachable.
+      })
+    return () => {
+      active = false
+    }
+  }, [jurisdiction, domain, supported])
 
   function setAnswer(id, value) {
     setAnswers((a) => ({ ...a, [id]: value }))
@@ -34,6 +57,22 @@ export default function DraftTab() {
       setStatus("idle")
       setStep(0)
       setErrorMessage(error?.message || "The draft generation failed. Please try again.")
+    }
+  }
+
+  async function handleExport() {
+    if (!acknowledged || !result) return
+    try {
+      const draftId = result.report.reportId || "DRAFT-LOCAL"
+      const { blob } = await exportDraft(draftId, exportFormat, result.draftText, true)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement("a")
+      anchor.href = url
+      anchor.download = `${draftId}.${exportFormat}`
+      anchor.click()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setErrorMessage(error?.message || "Draft export failed")
     }
   }
 
@@ -102,8 +141,8 @@ export default function DraftTab() {
       {status === "done" && result && (
         <div style={{ marginTop: 32 }}>
           <div style={{ marginBottom: 28 }}>
-            <label className="field-label">Assembled draft (sample text)</label>
-            <textarea readOnly rows={7} value={result.draftText} />
+            <label className="field-label">Assembled draft (for lawyer review)</label>
+            <textarea readOnly rows={8} value={result.draftText} />
           </div>
 
           <ResultView
@@ -118,7 +157,23 @@ export default function DraftTab() {
                       : "No high-confidence risk flags remain, but this is still not a substitute for legal advice."}
                   </p>
                 </div>
-                <button className="ghost-btn">Download draft (.docx)</button>
+                <div className="export-controls">
+                  <select value={exportFormat} onChange={(e) => setExportFormat(e.target.value)} aria-label="Export format">
+                    <option value="docx">DOCX</option>
+                    <option value="pdf">PDF</option>
+                  </select>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={acknowledged}
+                      onChange={(e) => setAcknowledged(e.target.checked)}
+                    />{" "}
+                    This is a draft, not legal advice; I will have a lawyer review it before signing.
+                  </label>
+                  <button className="ghost-btn" onClick={handleExport} disabled={!acknowledged}>
+                    Download draft ({exportFormat.toUpperCase()})
+                  </button>
+                </div>
               </div>
             }
           />

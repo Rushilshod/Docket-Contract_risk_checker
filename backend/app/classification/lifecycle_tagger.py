@@ -8,14 +8,27 @@ from typing import Literal
 Stage = Literal["signing", "performance", "termination"]
 
 RULE_BASED_STAGE_MAP: dict[str, Stage] = {
+    "Parties": "signing",
     "Signature Block": "signing",
     "Effective Date": "signing",
+    "Governing Law": "signing",
+    "Dispute Resolution": "signing",
+    "Term & Termination": "termination",
     "Termination": "termination",
     "Auto-Renewal": "termination",
-    "Governing Law": "signing",
+    "Return/Destruction of Materials on Termination": "termination",
+    "Non-Solicitation": "termination",
     "Confidentiality": "performance",
     "Indemnification": "performance",
+    "Limitation of Liability": "performance",
     "Data Protection": "performance",
+    "Scope of Services": "performance",
+    "Payment Terms": "performance",
+    "Rent Amount & Due Date": "performance",
+    "Security Deposit": "signing",
+    "Maintenance Responsibility": "performance",
+    "Utilities & Additional Charges": "performance",
+    "Subletting Restrictions": "performance",
 }
 
 

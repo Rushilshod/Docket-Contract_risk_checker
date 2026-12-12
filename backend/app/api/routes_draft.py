@@ -3,14 +3,14 @@ POST /api/draft — guided-interview answers in, assembled draft + risk
 report out. The report shape matches /api/check exactly, since it runs
 through the identical pipeline (Section 3).
 """
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from app.api.report_serializer import serialize_report
 from app.config import canonical_domain, canonical_jurisdiction, is_supported
-from app.drafting.clause_bank import assemble_draft
+from app.drafting.clause_bank import assemble_draft, get_interview_schema
 from app.pipeline import run_pipeline
+from app.report_store import save_report
 
 router = APIRouter()
 
@@ -22,44 +22,20 @@ class DraftRequest(BaseModel):
 
 
 def _to_report_json(result, jurisdiction: str, domain: str) -> dict:
-    stages = {"Signing": [], "Performance": [], "Termination": []}
-    for flag in result.flags:
-        stage_name = flag.get("lifecycle_stage", "performance")
-        stage_label = {"signing": "Signing", "performance": "Performance", "termination": "Termination"}.get(stage_name, stage_name.title())
-        entry = {
-            "id": f"{stage_label.lower()}-{flag['clause_index']}",
-            "severity": flag["severity"],
-            "title": flag["title"],
-            "clauseType": flag["title"].split(" risk", 1)[0] if " risk" in flag["title"] else flag["title"],
-            "body": flag["body"],
-            "explanation": flag.get("explanation") or flag["body"],
-            "confidence": float(flag.get("confidence", 0.5)),
-            "disadvantages": flag.get("disadvantaged_party"),
-            "citationLabel": None,
-            "citationText": None,
-        }
-        citation = flag.get("citation") or {}
-        if citation:
-            entry["citationLabel"] = citation.get("title") or citation.get("node_id")
-            entry["citationText"] = citation.get("text")
-        stages.setdefault(stage_label, []).append(entry)
+    return serialize_report(result, jurisdiction, domain)
 
-    high = sum(1 for flags in stages.values() for flag in flags if flag["severity"] == "high")
-    medium = sum(1 for flags in stages.values() for flag in flags if flag["severity"] == "medium")
-    missing = sum(1 for flags in stages.values() for flag in flags if flag["severity"] == "missing")
-    ok = max(0, 3 - (high + medium + missing))
 
-    return {
-        "jurisdiction": jurisdiction,
-        "domain": domain,
-        "generatedAt": datetime.now(timezone.utc).isoformat(),
-        "summary": {"high": high, "medium": medium, "missing": missing, "ok": ok},
-        "stages": stages,
-    }
+@router.get("/api/interview-schema/{jurisdiction}/{domain}")
+def interview_schema(jurisdiction: str, domain: str):
+    norm_j = canonical_jurisdiction(jurisdiction)
+    norm_d = canonical_domain(domain)
+    if not is_supported(norm_j, norm_d):
+        raise HTTPException(status_code=400, detail="UNSUPPORTED_COMBINATION")
+    return get_interview_schema(norm_j, norm_d)
 
 
 @router.post("/api/draft")
-async def draft_contract(req: DraftRequest):
+def draft_contract(req: DraftRequest):
     jurisdiction = canonical_jurisdiction(req.jurisdiction)
     domain = canonical_domain(req.domain)
 
@@ -69,4 +45,7 @@ async def draft_contract(req: DraftRequest):
     draft_text = assemble_draft(jurisdiction, domain, req.answers)
     result = run_pipeline(draft_text, jurisdiction, domain)
     report = _to_report_json(result, jurisdiction, domain)
+    report["reportId"] = save_report(report)
+    report["statutesAsOf"] = "2026-12-09"
+    report["documentName"] = "Generated Docket draft"
     return {"draftText": draft_text, "report": report}

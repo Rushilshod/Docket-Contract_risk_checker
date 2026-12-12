@@ -21,33 +21,50 @@ class ClassifiedClause:
     text: str
 
 
+CLAUSE_TYPE_KEYWORDS: list[tuple[str, tuple[str, ...]]] = [
+    ("Confidentiality", ("confidential", "non-disclosure", "nondisclosure", "trade secret", "proprietary information")),
+    ("Return/Destruction of Materials on Termination", ("return or destroy", "return of materials", "destruction of materials", "return all confidential")),
+    ("Non-Solicitation", ("non-solicitation", "non solicitation", "solicit any employee", "solicit any customer")),
+    ("Indemnification", ("indemnif", "hold harmless")),
+    ("Limitation of Liability", ("limitation of liability", "aggregate liability", "consequential damages", "indirect damages", "liable for")),
+    ("Dispute Resolution", ("arbitration", "dispute resolution", "arbitral", "mediation", "seat of arbitration")),
+    ("Governing Law", ("governing law", "governed by the laws", "courts of", "exclusive jurisdiction", "jurisdiction of")),
+    ("Data Protection", ("personal data", "data protection", "data fiduciary", "data principal", "dpdp", "gdpr")),
+    ("Auto-Renewal", ("auto-renew", "auto renew", "automatically renew", "evergreen")),
+    ("Security Deposit", ("security deposit", "deposit protection", "refundable deposit", "tenancy deposit")),
+    ("Rent Amount & Due Date", ("monthly rent", "rent amount", "pay rent", "rent payable", "due date of rent")),
+    ("Maintenance Responsibility", ("maintenance", "repairs", "repairing obligation", "structural repair", "wear and tear")),
+    ("Utilities & Additional Charges", ("utilities", "electricity", "water charges", "maintenance charges")),
+    ("Subletting Restrictions", ("sublet", "sub-let", "sublease", "assign or sublet")),
+    ("Payment Terms", ("payment", "invoice", "fees", "consideration", "compensation", "late payment")),
+    ("Scope of Services", ("scope of services", "services relate to", "deliverables", "statement of work", "premises")),
+    ("Term & Termination", ("termination", "terminate this agreement", "notice period", "initial term", "tenancy term", "commence on", "expire")),
+    ("Parties", ("this agreement is entered into", "this tenancy agreement is made", "between", "landlord", "tenant")),
+]
+
+
 class ClauseClassifier:
     def __init__(self, model_path: str = CLAUSE_CLASSIFIER_BASE_MODEL):
         self.model_path = model_path
         self._model = None
 
     def classify(self, clauses: List[RawClause]) -> List[ClassifiedClause]:
-        """Use a conservative keyword-based fallback until the actual tuned model is available."""
+        """Use a deterministic keyword/heading classifier covering all checklist clause types."""
         results: list[ClassifiedClause] = []
         for clause in clauses:
             text = (clause.text or "").lower()
-            if "confidential" in text or "secret" in text or "non-disclosure" in text:
-                clause_type = "Confidentiality"
-            elif "indemn" in text or "liability" in text:
-                clause_type = "Indemnification"
-            elif "termination" in text or "renew" in text:
-                clause_type = "Termination"
-            elif "governing law" in text or "jurisdiction" in text or "india" in text or "uk" in text:
-                clause_type = "Governing Law"
-            elif "data" in text or "personal data" in text:
-                clause_type = "Data Protection"
-            else:
-                clause_type = "Confidentiality"
+            clause_type = "General"
+            confidence = 0.6
+            for candidate_type, keywords in CLAUSE_TYPE_KEYWORDS:
+                if any(kw in text for kw in keywords):
+                    clause_type = candidate_type
+                    confidence = 0.8
+                    break
             results.append(
                 ClassifiedClause(
                     index=clause.index,
                     clause_type=clause_type,
-                    confidence=0.75,
+                    confidence=confidence,
                     text=clause.text,
                 )
             )

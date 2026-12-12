@@ -13,6 +13,10 @@ from app.graph.validation import validate_edge_jurisdiction
 def load_static_subgraph(jurisdiction: str) -> nx.MultiDiGraph:
     path = GRAPHS_DIR / f"{jurisdiction}.gpickle"
     if not path.exists():
+        if jurisdiction == "us":
+            # US statute corpus is not extracted yet; return an empty isolated graph
+            # so US NDA/Service runs safely and reports "No statutory grounding found".
+            return nx.MultiDiGraph()
         raise FileNotFoundError(
             f"No static graph for jurisdiction={jurisdiction}. "
             "Run scripts/build_static_graphs.py first (and complete the "
