@@ -276,3 +276,23 @@ Read the backend module documentation and then focus on the real model-heavy sec
 - `backend/app/api/routes_draft.py`
 
 Those are the places where the project should transition from a workable legal-grounding scaffold into a production-quality contract-checking system.
+
+
+## Add-on Features (Lawyers, Kannada i18n, Knowledge Graph)
+
+### Simulated Lawyer Directory & Booking (`/lawyers`)
+- 10 fictional lawyer profiles (7 India, 3 UK) in `frontend/src/data/lawyers.sample.js`, each labelled **Sample profile (fictional)**.
+- Filterable by text query, jurisdiction, practice area, language, consult mode, and city, with Kannada-first ranking when Kannada is active.
+- Deterministic 14-day slot generation, required consent checkbox when sharing report data, `.ics` calendar download, and request cancellation from both the confirmation modal and `Profile > Activity`.
+
+### English & Kannada (`EN | ಕನ್ನಡ`)
+- Static UI translations in `frontend/src/i18n/en.json` and `frontend/src/i18n/kn.json` (with `react-i18next`), persisted in `localStorage` and `Profile > Preferences`.
+- Updates `<html lang="en|kn">` without reloading; statute excerpts and legal identifiers remain in English.
+
+### Knowledge Graph (`/graph`)
+- Offline export script `backend/scripts/export_graph_json.py` converts trusted local `backend/data/graphs/<jurisdiction>.gpickle` files into `backend/data/graphs_json/<jurisdiction>.json` with precomputed 3D `spring_layout` coordinates.
+- Served via `GET /api/graph/{jurisdiction}` (allow-listed to `india` and `uk`; never loads pickles from user input or in the browser).
+- Re-export after rebuilding `.gpickle` files:
+  ```powershell
+  python backend/scripts/export_graph_json.py
+  ```

@@ -1,10 +1,12 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { JURISDICTIONS, DOMAINS, isSupported } from "../data/realOptions"
 import { runCheck } from "../api/client"
 import PipelineStatus from "./PipelineStatus"
 import ResultView from "./ResultView"
 
 export default function CheckTab() {
+  const { t } = useTranslation()
   const [jurisdiction, setJurisdiction] = useState("India")
   const [domain, setDomain] = useState("NDA / Service Agreement")
   const [fileName, setFileName] = useState(null)
@@ -19,7 +21,7 @@ export default function CheckTab() {
   async function handleRun() {
     if (!selectedFile) {
       setStatus("idle")
-      setErrorMessage("Please select a contract file before running the check.")
+      setErrorMessage(t("check.fileRequired"))
       return
     }
 
@@ -32,10 +34,9 @@ export default function CheckTab() {
       setReport(r)
       setStatus("done")
     } catch (error) {
-      console.error("Check flow failed:", error)
       setStatus("idle")
       setStep(0)
-      setErrorMessage(error?.message || "The check failed. Please try again.")
+      setErrorMessage(error?.message === "UNSUPPORTED_COMBINATION" ? t("check.unsupported") : t("check.error"))
     }
   }
 
@@ -51,60 +52,41 @@ export default function CheckTab() {
     <div>
       <div className="field-row">
         <div>
-          <label className="field-label">Jurisdiction</label>
+          <label className="field-label">{t("check.jurisdiction")}</label>
           <select value={jurisdiction} onChange={(e) => setJurisdiction(e.target.value)}>
-            {JURISDICTIONS.map((j) => (
-              <option key={j}>{j}</option>
-            ))}
+            {JURISDICTIONS.map((j) => <option key={j}>{j}</option>)}
           </select>
         </div>
         <div>
-          <label className="field-label">Contract type</label>
+          <label className="field-label">{t("check.contractType")}</label>
           <select value={domain} onChange={(e) => setDomain(e.target.value)}>
-            {DOMAINS.map((d) => (
-              <option key={d}>{d}</option>
-            ))}
+            {DOMAINS.map((d) => <option key={d}>{d}</option>)}
           </select>
         </div>
       </div>
 
       {!supported ? (
         <div className="unsupported-box">
-          {domain} is not yet supported for {jurisdiction}. Choose a different
-          jurisdiction, or a supported contract type, to continue.
+          {domain} {t("check.unsupportedDetail")} {jurisdiction}. {t("check.unsupportedInstruction")}
         </div>
       ) : (
         <>
           <div className="upload-zone">
-            <p>
-              <strong>Upload a contract</strong> to check it — PDF or DOCX.
-            </p>
-            <input type="file" accept=".pdf,.docx" onChange={handleFile} style={{ marginTop: 10 }} />
+            <p><strong>{t("check.upload")}</strong> — PDF / DOCX.</p>
+            <input type="file" accept=".pdf,.docx" onChange={handleFile} style={{ marginTop: 10 }} aria-label={t("check.upload")} />
             {fileName && <div className="file-chip">📄 {fileName}</div>}
           </div>
-
           <button className="primary-btn" onClick={handleRun} disabled={status === "running"}>
-            {status === "running" ? "Running checks…" : "Run risk check"}
+            {status === "running" ? t("check.running") : t("check.run")}
           </button>
-
-          {errorMessage && <div className="unsupported-box">{errorMessage}</div>}
+          {errorMessage && <div className="unsupported-box" role="alert">{errorMessage}</div>}
           {status === "running" && <PipelineStatus activeStep={step} />}
         </>
       )}
 
       {status === "done" && report && (
         <div style={{ marginTop: 32 }}>
-          <ResultView
-            report={report}
-            footer={
-              <div className="lawyer-banner">
-                <div>
-                  <strong>This is not legal advice.</strong>
-                  <p>Have a lawyer review this contract before you sign it or rely on it.</p>
-                </div>
-              </div>
-            }
-          />
+          <ResultView report={report} footer={<div className="lawyer-banner"><div><strong>{t("check.legal")}</strong><p>{t("check.lawyerReview")}</p></div></div>} />
         </div>
       )}
     </div>

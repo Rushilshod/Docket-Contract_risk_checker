@@ -1,4 +1,7 @@
+import { useTranslation } from "react-i18next"
+
 export default function PageIntro({ eyebrow = "DOCKET", title, purpose, steps = [] }) {
+  const { t } = useTranslation()
   return (
     <header className="page-intro">
       {eyebrow && <p className="page-eyebrow">{eyebrow}</p>}
@@ -8,7 +11,7 @@ export default function PageIntro({ eyebrow = "DOCKET", title, purpose, steps = 
       </div>
       {steps.length > 0 && (
         <details className="how-it-works-disclosure">
-          <summary>How this page works</summary>
+          <summary>{t("pageIntro.how")}</summary>
           <ol>
             {steps.map((step, index) => (
               <li key={index}>

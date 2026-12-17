@@ -5,6 +5,7 @@ from app.api.routes_check import router as check_router
 from app.api.routes_draft import router as draft_router
 from app.api.routes_chat import router as chat_router
 from app.api.routes_export import router as export_router
+from app.api.routes_graph import router as graph_router
 from app.api.routes_lawyers import router as lawyers_router
 from app.report_store import init_db
 
@@ -29,6 +30,7 @@ app.include_router(check_router)
 app.include_router(draft_router)
 app.include_router(chat_router)
 app.include_router(export_router)
+app.include_router(graph_router)
 app.include_router(lawyers_router)
 init_db()
 

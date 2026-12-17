@@ -1,17 +1,23 @@
+import { useTranslation } from "react-i18next"
 import PageIntro from "../components/PageIntro"
 
 export default function HowItWorksPage() {
+  const { t } = useTranslation()
+  const steps = t("how.steps").split("||")
+  const stageTitles = ["Ingest","Classify","Check","Retrieve","Explain"]
+  const stageKannada = ["ಸಂಗ್ರಹ","ವರ್ಗೀಕರಣ","ಪರಿಶೀಲನೆ","ಪತ್ತೆ","ವಿವರಣೆ"]
+  const limitations = t("how.limitationsList", { returnObjects: true })
   return (
     <>
       <PageIntro
-        eyebrow="METHODOLOGY"
-        title="How Docket works"
-        purpose="Method, evidence boundaries and known limitations"
-        steps={["The five pipeline stages process the contract.", "Retrieval and the statute graph ground findings.", "A glossary defines key risk terms.", "Docket does not provide case law or legal advice."]}
+        eyebrow={t("how.eyebrow")}
+        title={t("how.title")}
+        purpose={t("how.purpose")}
+        steps={steps}
       />
 
       <section className="method-section" aria-labelledby="stages-heading">
-        <div className="section-heading"><p>PIPELINE</p><h2 id="stages-heading">Five stages</h2></div>
+        <div className="section-heading"><p>{t("how.pipeline")}</p><h2 id="stages-heading">{t("how.fiveStages")}</h2></div>
         <ol className="stage-grid">
           {[
             ["01", "Ingest", "Segment the uploaded document into reviewable clauses."],
@@ -24,27 +30,19 @@ export default function HowItWorksPage() {
       </section>
 
       <section className="method-columns">
-        <article className="content-card"><p className="card-eyebrow">RETRIEVAL</p><h2>Jurisdiction-bound evidence</h2><p>Docket treats India and UK corpus data as separate scopes. Retrieval prioritises approved statutory links, then jurisdiction-scoped similarity results.</p><p className="uk-caveat">UK evidence may include superseded wording. It remains labelled for review until extraction moves to legislation.gov.uk XML.</p></article>
-        <article className="content-card"><p className="card-eyebrow">LIMITATIONS</p><h2>What Docket does not do</h2><ul><li>No case-law advice or litigation prediction</li><li>No current-law guarantee</li><li>No professional legal opinion</li><li>No automatic conclusion that a clause is enforceable</li></ul></article>
+        <article className="content-card"><p className="card-eyebrow">{t("how.retrieval")}</p><h2>{t("how.retrievalTitle")}</h2><p>{t("how.retrievalText")}</p><p className="uk-caveat">{t("how.ukCaveat")}</p></article>
+        <article className="content-card"><p className="card-eyebrow">{t("how.limitations")}</p><h2>{t("how.limitationsTitle")}</h2><ul>{(Array.isArray(limitations) ? limitations : []).map((item) => <li key={item}>{item}</li>)}</ul></article>
       </section>
 
       <section className="glossary-section" aria-labelledby="glossary-heading">
-        <div className="section-heading"><p>GLOSSARY</p><h2 id="glossary-heading">Review terminology</h2></div>
-        <div className="glossary-grid">
-          <dl><dt>Control</dt><dd>Who can require, limit or stop a relevant action.</dd></dl>
-          <dl><dt>Foreseeability</dt><dd>Whether the consequence can reasonably be anticipated from the wording.</dd></dl>
-          <dl><dt>Reliance</dt><dd>Whether a party reasonably acts or declines action based on a clause.</dd></dl>
-          <dl><dt>Signing</dt><dd>Risk associated with entering the agreement.</dd></dl>
-          <dl><dt>Performance</dt><dd>Risk arising while the parties carry out their obligations.</dd></dl>
-          <dl><dt>Termination</dt><dd>Risk during renewal, cancellation or end of the agreement.</dd></dl>
-        </div>
+        <div className="section-heading"><p>{t("how.glossary")}</p><h2 id="glossary-heading">{t("how.glossaryTitle")}</h2></div>
       </section>
 
       <section className="faq-section" aria-labelledby="faq-heading">
-        <div className="section-heading"><p>FAQ</p><h2 id="faq-heading">Common questions</h2></div>
-        <details><summary>Does Docket replace a lawyer?</summary><p>No. It is a contract-screening aid and every report and draft should be reviewed by a qualified lawyer.</p></details>
-        <details><summary>Can findings cite a different jurisdiction?</summary><p>No. The retrieval and report layers are scoped to the selected jurisdiction.</p></details>
-        <details><summary>Why are there no 3D diagrams here yet?</summary><p>This phase delivers the methodology and local pages first. Interactive scenes are scheduled for the later Three.js phase.</p></details>
+        <div className="section-heading"><p>{t("how.faq")}</p><h2 id="faq-heading">{t("how.faqTitle")}</h2></div>
+        <details><summary>{t("how.q1")}</summary><p>{t("how.a1")}</p></details>
+        <details><summary>{t("how.q2")}</summary><p>{t("how.a2")}</p></details>
+        <details><summary>{t("how.q3")}</summary><p>{t("how.a3")}</p></details>
       </section>
     </>
   )

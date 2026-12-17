@@ -1,4 +1,5 @@
 import { isSupported } from "../data/realOptions"
+import { GRAPH_SAMPLE } from "../data/graph.sample"
 
 export const PIPELINE_STEPS = [
   "Ingesting & segmenting document",
@@ -143,4 +144,15 @@ export async function listLawyers(jurisdiction, practiceArea) {
   const response = await fetch(`${API_BASE_URL}/api/lawyers?${params}`)
   if (!response.ok) throw new Error("LAWYERS_ERROR")
   return response.json()
+}
+
+export async function fetchGraph(jurisdiction) {
+  const key = jurisdiction === "uk" ? "uk" : "india"
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/graph/${key}`)
+    if (!response.ok) throw new Error("GRAPH_ERROR")
+    return await response.json()
+  } catch {
+    return GRAPH_SAMPLE[key]
+  }
 }
